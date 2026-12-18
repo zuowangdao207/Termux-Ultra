@@ -55,6 +55,24 @@
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- ── 低风险版：裁掉会被手机管家「安全守护」启发式判定为高危病毒的权限组合 ──
+         这些权限原本由 termux-api 清单声明（termux-sms-list / termux-camera-photo /
+         termux-location / termux-microphone-record 等命令用）。裁掉后这些命令拿不到授权，
+         其余终端、pkg、X11、SSH 功能不受影响。 -->
+    <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.SEND_SMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" tools:node="remove" />
+    <uses-permission android:name="android.permission.CALL_PHONE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" tools:node="remove" />
+    <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.BODY_SENSORS" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" tools:node="remove" />
+
     <application
         android:name=".app.TermuxApplication"
         android:allowBackup="false"
@@ -605,9 +623,11 @@
         <receiver
             android:name="com.termux.x11.LorieApp$Receiver"
             android:process=":x11" />
+        <!-- 低风险版：无障碍服务是安全守护判「高危病毒」的首要特征，移除声明。
+             X11 按键拦截 (KeyInterceptor) 与 AgentPaw 的设备控制无障碍随之停用。 -->
         <service
-            android:name="com.termux.x11.utils.KeyInterceptor"
-            android:process=":x11" />
+            android:name="com.paw.agent.device.accessibility.AgentAccessibilityService"
+            tools:node="remove" />
 
     </application>
 
