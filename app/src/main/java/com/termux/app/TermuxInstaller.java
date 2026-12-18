@@ -458,6 +458,7 @@ final class TermuxInstaller {
             Logger.logInfo(LOG_TAG, "Moving termux prefix staging to prefix directory.");
             if (!TERMUX_STAGING_PREFIX_DIR.renameTo(TERMUX_PREFIX_DIR))
                 throw new RuntimeException("Moving termux prefix staging to prefix directory failed");
+            installCoexistAptHook();
         } catch (Throwable t) {
             if (t instanceof RuntimeException)
                 throw (RuntimeException) t;
@@ -527,6 +528,57 @@ final class TermuxInstaller {
                 raf.write(data);
             }
             return count;
+        }
+    }
+
+    /**
+     * 共存版：bootstrap 自带 apt 源里的 deb 仍然按 /data/data/com.termux 打包，
+     * 每装一个新包都会带回来原始包名路径。这里注册一个 dpkg post-invoke 钩子，
+     * 在每次安装结束后把「比上次检查更新的文件」里的 com.termux 等长改写成 com.kiterm。
+     * 首轮只建立时间戳，不扫全量，避免每次 pkg install 都遍历整个 prefix。
+     */
+    private static void installCoexistAptHook() {
+        try {
+            File libexecDir = new File(TERMUX_PREFIX_DIR, "libexec");
+            File aptConfDir = new File(TERMUX_PREFIX_DIR, "etc/apt/apt.conf.d");
+            if (!libexecDir.exists() && !libexecDir.mkdirs())
+                throw new RuntimeException("创建 libexec 目录失败");
+            if (!aptConfDir.exists() && !aptConfDir.mkdirs())
+                throw new RuntimeException("创建 apt.conf.d 目录失败");
+
+            File hookScript = new File(libexecDir, "kiterm-patch-prefix");
+            String script =
+                "#!/data/data/com.kiterm/files/usr/bin/bash\n" +
+                "# KI Terminal 共存版：dpkg/apt 安装后把新文件里的 com.termux 路径等长改写为 com.kiterm。\n" +
+                "set -u\n" +
+                "PREFIX=" + TERMUX_PREFIX_DIR_PATH + "\n" +
+                "STAMP=\"$PREFIX/../.kiterm-patch.stamp\"\n" +
+                "OLD=com.termux\n" +
+                "NEW=com.kiterm\n" +
+                "if [ ! -f \"$STAMP\" ]; then touch \"$STAMP\"; exit 0; fi\n" +
+                "find \"$PREFIX\" -type f -newer \"$STAMP\" 2>/dev/null | while IFS= read -r f; do\n" +
+                "  grep -aq \"$OLD\" \"$f\" 2>/dev/null || continue\n" +
+                "  grep -abo \"$OLD\" \"$f\" 2>/dev/null | cut -d: -f1 | while IFS= read -r off; do\n" +
+                "    printf '%s' \"$NEW\" | dd of=\"$f\" bs=1 seek=\"$off\" conv=notrunc status=none 2>/dev/null\n" +
+                "  done\n" +
+                "done\n" +
+                "touch \"$STAMP\"\n";
+            try (FileOutputStream out = new FileOutputStream(hookScript)) {
+                out.write(script.getBytes(StandardCharsets.UTF_8));
+            }
+            Os.chmod(hookScript.getAbsolutePath(), 0755);
+
+            File aptConf = new File(aptConfDir, "99kiterm-patch");
+            String conf = "DPkg::Post-Invoke { \"" + hookScript.getAbsolutePath() + "\"; };\n";
+            try (FileOutputStream out = new FileOutputStream(aptConf)) {
+                out.write(conf.getBytes(StandardCharsets.UTF_8));
+            }
+            Os.chmod(aptConf.getAbsolutePath(), 0644);
+
+            Logger.logInfo(LOG_TAG, "共存版 apt 钩子已写入: " + hookScript.getAbsolutePath());
+        } catch (Throwable t) {
+            // 钩子失败不影响 bootstrap 主流程，只记录，后续 pkg 安装的包需要手动重跑。
+            Logger.logError(LOG_TAG, "写入共存版 apt 钩子失败: " + t.getMessage());
         }
     }
 }

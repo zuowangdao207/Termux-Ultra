@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">KI Terminal 共存版</string>
-    <string name="application_name">Termux Ultra</string>
+    <string name="application_name">KI Terminal 共存版</string>
     <string name="shared_user_label">Termux Ultra</string>
     <string name="title_activity_termux_settings">Terminal Settings</string>
 
