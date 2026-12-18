@@ -50,7 +50,6 @@
     <uses-permission android:name="android.permission.READ_LOGS" />
     <uses-permission android:name="android.permission.DUMP" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -627,6 +626,9 @@
              X11 按键拦截 (KeyInterceptor) 与 AgentPaw 的设备控制无障碍随之停用。 -->
         <service
             android:name="com.paw.agent.device.accessibility.AgentAccessibilityService"
+            tools:node="remove" />
+        <service
+            android:name="com.termux.x11.utils.KeyInterceptor"
             tools:node="remove" />
 
     </application>
