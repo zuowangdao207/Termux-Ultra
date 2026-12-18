@@ -146,7 +146,7 @@ class TermuxStyleActivity : Activity() {
         try {
             val assetsFolder = if (colors) "colors" else "fonts"
 
-            val context = createPackageContext("com.termux", Context.CONTEXT_IGNORE_SECURITY)
+            val context = createPackageContext(packageName, Context.CONTEXT_IGNORE_SECURITY)
             val homeDir = File(context.filesDir, "home")
             val termuxDir = File(homeDir, ".termux")
             if (!(termuxDir.isDirectory || termuxDir.mkdirs()))

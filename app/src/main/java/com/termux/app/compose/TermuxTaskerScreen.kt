@@ -214,7 +214,7 @@ private fun WarningCard(text: String) {
 
 private fun checkTermuxAccessibility(context: Context): String? {
     return try {
-        val termuxContext = context.createPackageContext("com.termux", Context.CONTEXT_IGNORE_SECURITY)
+        val termuxContext = context.createPackageContext(context.packageName, Context.CONTEXT_IGNORE_SECURITY)
         val prefixDir = java.io.File(termuxContext.filesDir, "home")
         val termuxDir = java.io.File(prefixDir, ".termux")
         if (!termuxDir.exists()) {
