@@ -759,8 +759,9 @@ private fun pendingFontSet(context: Context, fontItems: List<StyleItem>): Set<St
         .toSet()
 
 private fun getTermuxDir(context: Context): File {
-    val termuxContext = context.createPackageContext("com.termux", Context.CONTEXT_IGNORE_SECURITY)
-    val homeDir = File(termuxContext.filesDir, "home")
+    // 共存版：包名是 com.kiterm，硬编码 "com.termux" 会抛 NameNotFoundException。
+    // 样式文件本来就落在本应用私有目录，直接用自身 context。
+    val homeDir = File(context.filesDir, "home")
     val termuxDir = File(homeDir, ".termux")
     if (!termuxDir.isDirectory) termuxDir.mkdirs()
     return termuxDir
