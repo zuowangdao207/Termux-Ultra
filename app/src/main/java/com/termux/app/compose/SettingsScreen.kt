@@ -321,7 +321,7 @@ fun SettingsScreen(
                 showSnackbar(context.getString(R.string.restore_view_progress_toast))
                 NotificationHelper.createNotificationChannel(context)
 
-                val cancelIntent = Intent("com.termux.RESTORE_CANCEL")
+                val cancelIntent = Intent("com.kiterm.RESTORE_CANCEL")
                 val pendingCancelIntent = PendingIntent.getBroadcast(context, 0, cancelIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
                 val cancelReceiver = object : BroadcastReceiver() {
@@ -442,7 +442,7 @@ fun SettingsScreen(
                     showSnackbar(context.getString(R.string.backup_view_progress_toast))
                     NotificationHelper.createNotificationChannel(context)
 
-                    val cancelIntent = Intent("com.termux.BACKUP_CANCEL")
+                    val cancelIntent = Intent("com.kiterm.BACKUP_CANCEL")
                     val pendingCancelIntent = PendingIntent.getBroadcast(context, 0, cancelIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
                     val cancelReceiver = object : BroadcastReceiver() {

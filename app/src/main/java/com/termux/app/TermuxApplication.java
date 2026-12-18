@@ -41,7 +41,9 @@ public class TermuxApplication extends com.termux.x11.LorieApp {
      * that the {@code termux-api} shell binaries connect to.  Without this listener every
      * termux-api command would hang waiting for a peer at {@code com.termux.api://listen}.
      */
-    private static final String LISTEN_ADDRESS = "com.termux.api://listen";
+    // 共存版：bootstrap 内的 termux-api 客户端已被等长改写成 com.kiterm.api://listen，
+    // 此处必须同步，否则 termux-api 命令会一直等不到 peer 而挂起。
+    private static final String LISTEN_ADDRESS = "com.kiterm.api://listen";
     private static final Pattern EXTRA_STRING = Pattern.compile("(-e|--es|--esa) +([^ ]+) +\"(.*?)(?<!\\\\)\"", Pattern.DOTALL);
     private static final Pattern EXTRA_BOOLEAN = Pattern.compile("--ez +([^ ]+) +([^ ]+)");
     private static final Pattern EXTRA_INT = Pattern.compile("--ei +([^ ]+) +(-?[0-9]+)");
