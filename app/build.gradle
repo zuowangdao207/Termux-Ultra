@@ -67,7 +67,7 @@ android {
     def singleAbiBuild = targetAbi && targetAbi != "universal"
 
     defaultConfig {
-        applicationId "com.termux"
+        applicationId "com.kiterm"
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
         versionCode 1845
@@ -96,8 +96,8 @@ android {
         //    过滤掉，应用在任何 locale 下都只会显示英文（PR #128 引入的回归，实测）。
         resConfigs "en", "zh", "zh-rCN"
 
-        manifestPlaceholders.TERMUX_PACKAGE_NAME = "com.termux"
-        manifestPlaceholders.TERMUX_APP_NAME = "Termux Ultra"
+        manifestPlaceholders.TERMUX_PACKAGE_NAME = "com.kiterm"
+        manifestPlaceholders.TERMUX_APP_NAME = "KI Terminal 共存版"
         manifestPlaceholders.TERMUX_API_APP_NAME = "Termux:API"
         manifestPlaceholders.TERMUX_BOOT_APP_NAME = "Termux:Boot"
         manifestPlaceholders.TERMUX_FLOAT_APP_NAME = "Termux:Float"

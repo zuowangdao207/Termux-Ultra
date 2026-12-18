@@ -27,6 +27,8 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStreamReader;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.ZipEntry;
@@ -40,6 +42,18 @@ import static com.termux.shared.termux.TermuxConstants.TERMUX_STAGING_PREFIX_DIR
 final class TermuxInstaller {
 
     private static final String LOG_TAG = "TermuxInstaller";
+
+    // ── 共存版：bootstrap 路径重写 ────────────────────────────────────────
+    // bootstrap 里的二进制（ELF rpath / 硬编码 PREFIX）、脚本 shebang、SYMLINKS.txt
+    // 全部把 "com.termux" 写死在 /data/data/com.termux/files/usr 里。共存版
+    // applicationId 改成等长的 com.kiterm，安装时对解压出来的每个文件做同长度
+    // 字节替换，长度不变所以 ELF 结构不会被破坏；换成不等长包名就只能重编
+    // bootstrap（termux-packages: TERMUX_PACKAGE_NAME），那样 APK 也就没法
+    // 继续用上游在线 bootstrap 了。
+    private static final String BOOTSTRAP_ORIGINAL_PACKAGE_NAME = "com.termux";
+    private static final String BOOTSTRAP_TARGET_PACKAGE_NAME = "com.kiterm";
+    /** 单文件上限：bootstrap 里没有更大的文本/二进制，超出直接跳过，避免一次性吃掉手机内存。 */
+    private static final long BOOTSTRAP_PATCH_MAX_FILE_SIZE = 48L * 1024 * 1024;
 
     /**
      * bootstrap 过程回调。传非空实现时由调用方自己展示进度与错误（OOBE 用 Compose 页面），
@@ -376,7 +390,9 @@ final class TermuxInstaller {
                         String[] parts = line.split("←");
                         if (parts.length != 2)
                             throw new RuntimeException("Malformed symlink line: " + line);
-                        String oldPath = parts[0];
+                        // 共存版：SYMLINKS.txt 的 oldPath 是 /data/data/com.termux/files/usr 下的绝对路径，
+                        // 必须同步换成新包名，否则链接指向原版（或不存在）的路径。
+                        String oldPath = parts[0].replace(BOOTSTRAP_ORIGINAL_PACKAGE_NAME, BOOTSTRAP_TARGET_PACKAGE_NAME);
                         String newPath = TERMUX_STAGING_PREFIX_DIR_PATH + "/" + parts[1];
                         // Zip Slip 防护：SYMLINKS.txt 的目标路径可能带 ../，必须确认仍在 staging 目录内
                         if (!isPathInside(TERMUX_STAGING_PREFIX_DIR_PATH, new File(newPath)))
@@ -424,6 +440,15 @@ final class TermuxInstaller {
             throw new RuntimeException(t);
         }
 
+        // 共存版：在创建 symlink、rename 到正式 prefix 之前，先把 staging 目录里的包名路径全部改写。
+        // 失败就整轮安装失败（此时 prefix 还没落位，重试即可），不能带着 com.termux 路径启动。
+        try {
+            int patched = patchBootstrapPackagePaths(TERMUX_STAGING_PREFIX_DIR);
+            Logger.logInfo(LOG_TAG, "Bootstrap 共存版包名重写完成，共替换 " + patched + " 处。");
+        } catch (Throwable t) {
+            throw new RuntimeException("Bootstrap 共存版包名重写失败: " + t.getMessage(), t);
+        }
+
         if (symlinks.isEmpty())
             throw new RuntimeException("No SYMLINKS.txt encountered");
         try {
@@ -442,4 +467,66 @@ final class TermuxInstaller {
         Logger.logInfo(LOG_TAG, "Bootstrap packages extracted successfully.");
     }
 
+
+    /**
+     * 递归重写 bootstrap staging 目录里所有普通文件中的原始包名字节串。
+     * 只做等长替换，文件长度与 inode 都不变，因此不需要重建文件、也不会丢执行位。
+     */
+    private static int patchBootstrapPackagePaths(File dir) throws Exception {
+        byte[] from = BOOTSTRAP_ORIGINAL_PACKAGE_NAME.getBytes(StandardCharsets.UTF_8);
+        byte[] to = BOOTSTRAP_TARGET_PACKAGE_NAME.getBytes(StandardCharsets.UTF_8);
+        if (from.length != to.length)
+            throw new IllegalStateException("共存版包名必须与 " + BOOTSTRAP_ORIGINAL_PACKAGE_NAME + " 等长");
+
+        int total = 0;
+        File[] children = dir.listFiles();
+        if (children == null) return 0;
+        for (File child : children) {
+            if (child.isDirectory() && !isSymlink(child)) {
+                total += patchBootstrapPackagePaths(child);
+            } else if (child.isFile() && !isSymlink(child)) {
+                total += patchFileInPlace(child, from, to);
+            }
+        }
+        return total;
+    }
+
+    private static boolean isSymlink(File file) throws Exception {
+        File canonicalParent = file.getParentFile() == null ? null : file.getParentFile().getCanonicalFile();
+        if (canonicalParent == null) return false;
+        return !new File(canonicalParent, file.getName()).getCanonicalFile().equals(
+            new File(canonicalParent, file.getName()).getAbsoluteFile());
+    }
+
+    /** 原地字节替换：命中后只改动对应偏移，不改变文件长度。 */
+    private static int patchFileInPlace(File file, byte[] from, byte[] to) throws Exception {
+        long length = file.length();
+        if (length < from.length || length > BOOTSTRAP_PATCH_MAX_FILE_SIZE) return 0;
+
+        byte[] data = new byte[(int) length];
+        try (RandomAccessFile raf = new RandomAccessFile(file, "rw")) {
+            raf.readFully(data);
+            int count = 0;
+            int lastStart = data.length - from.length;
+            for (int i = 0; i <= lastStart; i++) {
+                boolean matched = true;
+                for (int j = 0; j < from.length; j++) {
+                    if (data[i + j] != from[j]) {
+                        matched = false;
+                        break;
+                    }
+                }
+                if (matched) {
+                    System.arraycopy(to, 0, data, i, to.length);
+                    i += from.length - 1;
+                    count++;
+                }
+            }
+            if (count > 0) {
+                raf.seek(0);
+                raf.write(data);
+            }
+            return count;
+        }
+    }
 }
